@@ -256,6 +256,8 @@ docker run -p 9090:9090 -e PORT=9090 -e SKIP_AUTH=true ghcr.io/fahmy-kadiri-akl/
 
 ## Deploying to Kubernetes
 
+> **Upgrading:** `AKEYLESS_ACCESS_ID` is now required. Earlier images accepted requests without validating them when it was not set; current builds refuse every `/sync` request. `/health` still returns 200, so check the startup log, and set the variable before you upgrade.
+
 ### Deployment manifest
 
 ```yaml
@@ -1513,7 +1515,7 @@ For local testing, set `SKIP_AUTH=true`.
 
 ### Authentication fails with "invalid credentials"
 
-The `AKEYLESS_ACCESS_ID` environment variable on the rotator must match the access ID that your Akeyless Gateway authenticates with. Verify:
+The `AKEYLESS_ACCESS_ID` environment variable on the rotator must be set and must match the access ID that your Akeyless Gateway authenticates with. If it is not set, the startup log says so. Verify:
 
 ```bash
 # Check what access ID the rotator expects
@@ -1562,7 +1564,7 @@ level=warn msg="failed to revoke old token" old_id=...            -- revoke fail
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `PORT` | No | `8080` | HTTP server listen port |
-| `AKEYLESS_ACCESS_ID` | Production | -- | The access ID of the Akeyless auth method used by the Gateway. Used to validate the `AkeylessCreds` header on incoming requests. If not set, credential validation is skipped with a warning. |
+| `AKEYLESS_ACCESS_ID` | **Yes** | -- | The access ID of the Akeyless auth method used by the Gateway. Used to validate the `AkeylessCreds` header on incoming requests. If not set, every `/sync` request is refused with HTTP 401, unless `SKIP_AUTH=true`. |
 | `AKEYLESS_ITEM_NAME` | No | -- | If set, restricts the rotator to only accept requests for this specific rotated secret name. Useful for deployments that serve a single secret. |
 | `SKIP_AUTH` | No | `false` | Set to `true` to disable `AkeylessCreds` header validation entirely. **For local development and testing only.** |
 | `ROTATOR_ALLOWED_HOSTS` | Recommended | -- | Comma-separated hosts that payload URLs may point to, for example `gitlab.example.com,*.corp.example`. Ports are ignored. If not set, any host that is not blocked is allowed. |

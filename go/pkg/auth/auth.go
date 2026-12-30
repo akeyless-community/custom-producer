@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -22,8 +23,12 @@ var authClient = &http.Client{
 // provided access ID, and optionally makes additional assertions.
 //
 // It uses Akeyless authentication service to confirm request initiator's
-// identity.
+// identity. An empty access ID is always refused.
 func Authenticate(ctx context.Context, creds string, accessID string, opts ...Option) error {
+	if accessID == "" {
+		return errors.New("no access ID configured to validate against")
+	}
+
 	o := &options{}
 
 	for _, opt := range opts {
