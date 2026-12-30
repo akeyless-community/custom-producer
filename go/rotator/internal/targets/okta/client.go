@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	"github.com/akeylesslabs/custom-producer/go/rotator/internal/netguard"
 )
 
 type Client struct {
@@ -22,8 +24,12 @@ type TokenResponse struct {
 	Token     string `json:"tokenWindow"` // Only returned on create
 }
 
-func NewClient(orgURL, adminToken string) *Client {
-	return &Client{orgURL: orgURL, adminToken: adminToken, httpClient: &http.Client{Timeout: 30 * time.Second}}
+func NewClient(orgURL, adminToken string) (*Client, error) {
+	validURL, err := netguard.BaseURL(orgURL)
+	if err != nil {
+		return nil, err
+	}
+	return &Client{orgURL: validURL, adminToken: adminToken, httpClient: netguard.NewHTTPClient(30 * time.Second)}, nil
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body interface{}) ([]byte, int, error) {
@@ -67,7 +73,11 @@ func (c *Client) CreateToken(ctx context.Context, name string) (*TokenResponse, 
 
 // RevokeToken deactivates and deletes an API token.
 func (c *Client) RevokeToken(ctx context.Context, tokenID string) error {
-	body, status, err := c.do(ctx, http.MethodDelete, "/api/v1/api-tokens/"+tokenID, nil)
+	id, err := netguard.PathSegment(tokenID)
+	if err != nil {
+		return err
+	}
+	body, status, err := c.do(ctx, http.MethodDelete, "/api/v1/api-tokens/"+id, nil)
 	if err != nil {
 		return err
 	}

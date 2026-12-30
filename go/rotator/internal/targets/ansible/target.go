@@ -37,7 +37,10 @@ func (t *PasswordTarget) Rotate(ctx context.Context, req *types.RotateRequest) (
 	if err := json.Unmarshal([]byte(req.Payload), &p); err != nil {
 		return nil, fmt.Errorf("parse payload: %w", err)
 	}
-	client := NewClient(p.AnsibleURL, p.SkipTLSVerify)
+	client, err := NewClient(p.AnsibleURL, p.SkipTLSVerify)
+	if err != nil {
+		return nil, err
+	}
 
 	userID := p.TargetUserID
 	if userID == 0 {
@@ -88,7 +91,10 @@ func (t *APIKeyTarget) Rotate(ctx context.Context, req *types.RotateRequest) (*t
 	if err := json.Unmarshal([]byte(req.Payload), &p); err != nil {
 		return nil, fmt.Errorf("parse payload: %w", err)
 	}
-	client := NewClient(p.AnsibleURL, p.SkipTLSVerify)
+	client, err := NewClient(p.AnsibleURL, p.SkipTLSVerify)
+	if err != nil {
+		return nil, err
+	}
 
 	scope := p.TokenScope
 	if scope == "" {

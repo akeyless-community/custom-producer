@@ -37,7 +37,7 @@ func (t *PasswordTarget) client(baseURL string) (*Client, error) {
 	if t.adminUsername == "" || t.adminPassword == "" {
 		return nil, fmt.Errorf("OPENOBSERVE_ADMIN_USERNAME and OPENOBSERVE_ADMIN_PASSWORD must be set in the rotator environment")
 	}
-	return NewClient(baseURL, t.adminUsername, t.adminPassword), nil
+	return NewClient(baseURL, t.adminUsername, t.adminPassword)
 }
 
 func roleOrDefault(r string) string {

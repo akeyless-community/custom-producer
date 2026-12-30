@@ -32,7 +32,10 @@ func (t *Target) Rotate(ctx context.Context, req *types.RotateRequest) (*types.R
 	if err := json.Unmarshal([]byte(req.Payload), &p); err != nil {
 		return nil, fmt.Errorf("parse payload: %w", err)
 	}
-	client := NewClient(p.OrgURL, p.AdminToken)
+	client, err := NewClient(p.OrgURL, p.AdminToken)
+	if err != nil {
+		return nil, err
+	}
 	newToken, err := client.CreateToken(ctx, p.TokenName)
 	if err != nil {
 		return nil, fmt.Errorf("create token: %w", err)

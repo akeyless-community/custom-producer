@@ -9,4 +9,5 @@ type TokenPayload struct {
 	ExpirySeconds int    `json:"expiry_seconds"` // Token TTL (0 = no expiry)
 	TokenID       string `json:"token_id"`       // Current token ID (iat-based)
 	Token         string `json:"token"`          // Current JWT token
+	SkipTLSVerify bool   `json:"skip_tls_verify,omitempty"`
 }

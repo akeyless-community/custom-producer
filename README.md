@@ -727,6 +727,7 @@ Rotates ArgoCD account tokens via the ArgoCD API.
 | `expiry_seconds` | No | `0` (no expiry) | Token TTL in seconds |
 | `token_id` | Managed | -- | Current token ID (`iat`-based) |
 | `token` | Managed | -- | Current JWT token |
+| `skip_tls_verify` | No | `false` | Skip TLS certificate verification. Prefer trusting your CA with the `SSL_CERT_FILE` environment variable. |
 
 ---
 
@@ -982,7 +983,7 @@ Rotates Datadog API keys or application keys.
 
 | Field | Required | Default | Description |
 |-------|----------|---------|-------------|
-| `site` | Yes | -- | Datadog site (`datadoghq.com`, `us5.datadoghq.com`, `datadoghq.eu`, etc.) |
+| `site` | No | `datadoghq.com` | Datadog site. Must be `datadoghq.com`, `datadoghq.eu`, `ddog-gov.com` or a subdomain such as `us5.datadoghq.com` |
 | `key_type` | No | `api` | `api` or `application` |
 | `admin_api` | Yes | -- | Existing API key for authentication |
 | `admin_app` | Yes | -- | Existing application key for authentication |
@@ -1241,7 +1242,7 @@ Generates a random 24-character password by default.
 | `admin_password` | Yes | -- | Password for `admin_user` |
 | `target_user` | Yes | -- | Aerospike user whose password will be rotated |
 | `password` | Managed | -- | Current password (overwritten on each rotation) |
-| `password_length` | No | `24` | Length of the generated password |
+| `password_length` | No | `24` | Length of the generated password (maximum `1024`) |
 
 **Notes.** Aerospike security (users, roles, passwords) is an Enterprise
 Edition feature; it is not present in Community Edition, and a feature-key
@@ -1564,6 +1565,13 @@ level=warn msg="failed to revoke old token" old_id=...            -- revoke fail
 | `AKEYLESS_ACCESS_ID` | Production | -- | The access ID of the Akeyless auth method used by the Gateway. Used to validate the `AkeylessCreds` header on incoming requests. If not set, credential validation is skipped with a warning. |
 | `AKEYLESS_ITEM_NAME` | No | -- | If set, restricts the rotator to only accept requests for this specific rotated secret name. Useful for deployments that serve a single secret. |
 | `SKIP_AUTH` | No | `false` | Set to `true` to disable `AkeylessCreds` header validation entirely. **For local development and testing only.** |
+| `ROTATOR_ALLOWED_HOSTS` | Recommended | -- | Comma-separated hosts that payload URLs may point to, for example `gitlab.example.com,*.corp.example`. Ports are ignored. If not set, any host that is not blocked is allowed. |
+
+### Outbound URL rules
+
+Payload URLs (`base_url`, `ansible_url`, `instance_url`, `org_url`) must be absolute `http` or `https` URLs without a query string or fragment. Private, loopback and in-cluster addresses work. Link-local and cloud metadata addresses are always refused. Values placed in a URL path, such as account names and token IDs, must not contain `/`, `\`, `?` or `#`.
+
+The rotator sends admin credentials to the URL in the payload. This includes the `OPENOBSERVE_ADMIN_*` credentials from its own environment, so set `ROTATOR_ALLOWED_HOSTS` in production.
 
 ---
 

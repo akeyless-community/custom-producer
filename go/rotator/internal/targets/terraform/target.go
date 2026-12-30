@@ -32,11 +32,13 @@ func (t *Target) Rotate(ctx context.Context, req *types.RotateRequest) (*types.R
 	if err := json.Unmarshal([]byte(req.Payload), &p); err != nil {
 		return nil, fmt.Errorf("parse payload: %w", err)
 	}
-	client := NewClient(p.BaseURL, p.AdminToken)
+	client, err := NewClient(p.BaseURL, p.AdminToken)
+	if err != nil {
+		return nil, err
+	}
 
 	// TFC replaces the token on create (team/org tokens are singleton), so no separate revoke needed
 	var newToken *TokenResponse
-	var err error
 	switch p.TokenType {
 	case "team":
 		newToken, err = client.CreateTeamToken(ctx, p.TeamID)

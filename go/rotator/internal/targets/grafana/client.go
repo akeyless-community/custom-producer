@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	"github.com/akeylesslabs/custom-producer/go/rotator/internal/netguard"
 )
 
 type Client struct {
@@ -21,8 +23,12 @@ type TokenResponse struct {
 	Key string `json:"key"`
 }
 
-func NewClient(baseURL, adminToken string) *Client {
-	return &Client{baseURL: baseURL, adminToken: adminToken, httpClient: &http.Client{Timeout: 30 * time.Second}}
+func NewClient(baseURL, adminToken string) (*Client, error) {
+	validURL, err := netguard.BaseURL(baseURL)
+	if err != nil {
+		return nil, err
+	}
+	return &Client{baseURL: validURL, adminToken: adminToken, httpClient: netguard.NewHTTPClient(30 * time.Second)}, nil
 }
 
 func (c *Client) CreateToken(ctx context.Context, saID int, name string, expiry int) (*TokenResponse, error) {
