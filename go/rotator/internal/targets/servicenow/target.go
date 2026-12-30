@@ -36,7 +36,10 @@ func (t *Target) Rotate(ctx context.Context, req *types.RotateRequest) (*types.R
 	if err != nil {
 		return nil, fmt.Errorf("generate secret: %w", err)
 	}
-	client := NewClient(p.InstanceURL, p.AdminUser, p.AdminPass)
+	client, err := NewClient(p.InstanceURL, p.AdminUser, p.AdminPass)
+	if err != nil {
+		return nil, err
+	}
 	if err := client.RotateClientSecret(ctx, p.AppSysID, newSecret); err != nil {
 		return nil, fmt.Errorf("rotate secret: %w", err)
 	}

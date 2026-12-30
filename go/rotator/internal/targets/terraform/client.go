@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	"github.com/akeylesslabs/custom-producer/go/rotator/internal/netguard"
 )
 
 type Client struct {
@@ -21,11 +23,15 @@ type TokenResponse struct {
 	Token string `json:"token"`
 }
 
-func NewClient(baseURL, adminToken string) *Client {
+func NewClient(baseURL, adminToken string) (*Client, error) {
 	if baseURL == "" {
 		baseURL = "https://app.terraform.io"
 	}
-	return &Client{baseURL: baseURL, adminToken: adminToken, httpClient: &http.Client{Timeout: 30 * time.Second}}
+	validURL, err := netguard.BaseURL(baseURL)
+	if err != nil {
+		return nil, err
+	}
+	return &Client{baseURL: validURL, adminToken: adminToken, httpClient: netguard.NewHTTPClient(30 * time.Second)}, nil
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body interface{}) ([]byte, int, error) {
@@ -50,7 +56,11 @@ func (c *Client) do(ctx context.Context, method, path string, body interface{}) 
 }
 
 func (c *Client) CreateTeamToken(ctx context.Context, teamID string) (*TokenResponse, error) {
-	body, status, err := c.do(ctx, http.MethodPost, fmt.Sprintf("/api/v2/teams/%s/authentication-token", teamID), nil)
+	team, err := netguard.PathSegment(teamID)
+	if err != nil {
+		return nil, err
+	}
+	body, status, err := c.do(ctx, http.MethodPost, fmt.Sprintf("/api/v2/teams/%s/authentication-token", team), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +71,11 @@ func (c *Client) CreateTeamToken(ctx context.Context, teamID string) (*TokenResp
 }
 
 func (c *Client) CreateOrgToken(ctx context.Context, orgName string) (*TokenResponse, error) {
-	body, status, err := c.do(ctx, http.MethodPost, fmt.Sprintf("/api/v2/organizations/%s/authentication-token", orgName), nil)
+	org, err := netguard.PathSegment(orgName)
+	if err != nil {
+		return nil, err
+	}
+	body, status, err := c.do(ctx, http.MethodPost, fmt.Sprintf("/api/v2/organizations/%s/authentication-token", org), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +86,11 @@ func (c *Client) CreateOrgToken(ctx context.Context, orgName string) (*TokenResp
 }
 
 func (c *Client) DeleteToken(ctx context.Context, tokenID string) error {
-	body, status, err := c.do(ctx, http.MethodDelete, "/api/v2/authentication-tokens/"+tokenID, nil)
+	id, err := netguard.PathSegment(tokenID)
+	if err != nil {
+		return err
+	}
+	body, status, err := c.do(ctx, http.MethodDelete, "/api/v2/authentication-tokens/"+id, nil)
 	if err != nil {
 		return err
 	}

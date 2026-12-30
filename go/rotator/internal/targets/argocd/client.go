@@ -3,12 +3,13 @@ package argocd
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"time"
+
+	"github.com/akeylesslabs/custom-producer/go/rotator/internal/netguard"
 )
 
 type Client struct {
@@ -22,21 +23,26 @@ type TokenResponse struct {
 	IssuedAt string `json:"iat,omitempty"`
 }
 
-func NewClient(baseURL, adminToken string) *Client {
-	return &Client{
-		baseURL: baseURL, adminToken: adminToken,
-		httpClient: &http.Client{
-			Timeout:   30 * time.Second,
-			Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}},
-		},
+func NewClient(baseURL, adminToken string, skipTLSVerify bool) (*Client, error) {
+	validURL, err := netguard.BaseURL(baseURL)
+	if err != nil {
+		return nil, err
 	}
+	return &Client{
+		baseURL: validURL, adminToken: adminToken,
+		httpClient: netguard.NewDirectHTTPClient(30*time.Second, skipTLSVerify),
+	}, nil
 }
 
 func (c *Client) CreateToken(ctx context.Context, account string, expiresIn int) (*TokenResponse, error) {
 	payload, _ := json.Marshal(map[string]interface{}{
 		"expiresIn": expiresIn,
 	})
-	url := fmt.Sprintf("%s/api/v1/account/%s/token", c.baseURL, account)
+	name, err := netguard.PathSegment(account)
+	if err != nil {
+		return nil, err
+	}
+	url := fmt.Sprintf("%s/api/v1/account/%s/token", c.baseURL, name)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
 	if err != nil {
 		return nil, err
@@ -60,7 +66,15 @@ func (c *Client) CreateToken(ctx context.Context, account string, expiresIn int)
 }
 
 func (c *Client) DeleteToken(ctx context.Context, account, tokenID string) error {
-	url := fmt.Sprintf("%s/api/v1/account/%s/token/%s", c.baseURL, account, tokenID)
+	name, err := netguard.PathSegment(account)
+	if err != nil {
+		return err
+	}
+	id, err := netguard.PathSegment(tokenID)
+	if err != nil {
+		return err
+	}
+	url := fmt.Sprintf("%s/api/v1/account/%s/token/%s", c.baseURL, name, id)
 	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, url, nil)
 	if err != nil {
 		return err

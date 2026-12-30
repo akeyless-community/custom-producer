@@ -32,7 +32,10 @@ func (t *Target) Rotate(ctx context.Context, req *types.RotateRequest) (*types.R
 	if err := json.Unmarshal([]byte(req.Payload), &p); err != nil {
 		return nil, fmt.Errorf("parse payload: %w", err)
 	}
-	client := NewClient(p.BaseURL, p.AdminToken)
+	client, err := NewClient(p.BaseURL, p.AdminToken)
+	if err != nil {
+		return nil, err
+	}
 	days := p.ExpiryDays
 	if days <= 0 {
 		days = 30

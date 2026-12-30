@@ -10,6 +10,8 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	"github.com/akeylesslabs/custom-producer/go/rotator/internal/netguard"
 )
 
 type Client struct {
@@ -19,16 +21,24 @@ type Client struct {
 	httpClient  *http.Client
 }
 
-func NewClient(instanceURL, adminUser, adminPass string) *Client {
-	return &Client{
-		instanceURL: instanceURL, adminUser: adminUser, adminPass: adminPass,
-		httpClient: &http.Client{Timeout: 30 * time.Second},
+func NewClient(instanceURL, adminUser, adminPass string) (*Client, error) {
+	validURL, err := netguard.BaseURL(instanceURL)
+	if err != nil {
+		return nil, err
 	}
+	return &Client{
+		instanceURL: validURL, adminUser: adminUser, adminPass: adminPass,
+		httpClient: netguard.NewHTTPClient(30 * time.Second),
+	}, nil
 }
 
 // RotateClientSecret updates the client_secret on a ServiceNow OAuth application record.
 func (c *Client) RotateClientSecret(ctx context.Context, appSysID, newSecret string) error {
-	url := fmt.Sprintf("%s/api/now/table/oauth_entity/%s", c.instanceURL, appSysID)
+	sysID, err := netguard.PathSegment(appSysID)
+	if err != nil {
+		return err
+	}
+	url := fmt.Sprintf("%s/api/now/table/oauth_entity/%s", c.instanceURL, sysID)
 	body, _ := json.Marshal(map[string]string{"client_secret": newSecret})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, url, bytes.NewReader(body))
 	if err != nil {

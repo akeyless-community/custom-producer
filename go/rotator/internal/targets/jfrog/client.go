@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	"github.com/akeylesslabs/custom-producer/go/rotator/internal/netguard"
 )
 
 type Client struct {
@@ -23,8 +25,12 @@ type TokenResponse struct {
 	ExpiresIn   int    `json:"expires_in"`
 }
 
-func NewClient(baseURL, adminToken string) *Client {
-	return &Client{baseURL: baseURL, adminToken: adminToken, httpClient: &http.Client{Timeout: 30 * time.Second}}
+func NewClient(baseURL, adminToken string) (*Client, error) {
+	validURL, err := netguard.BaseURL(baseURL)
+	if err != nil {
+		return nil, err
+	}
+	return &Client{baseURL: validURL, adminToken: adminToken, httpClient: netguard.NewHTTPClient(30 * time.Second)}, nil
 }
 
 func (c *Client) CreateToken(ctx context.Context, username, scope, description string, expiresIn int) (*TokenResponse, error) {
@@ -57,7 +63,11 @@ func (c *Client) CreateToken(ctx context.Context, username, scope, description s
 }
 
 func (c *Client) RevokeToken(ctx context.Context, tokenID string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, c.baseURL+"/access/api/v1/tokens/"+tokenID, nil)
+	id, err := netguard.PathSegment(tokenID)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, c.baseURL+"/access/api/v1/tokens/"+id, nil)
 	if err != nil {
 		return err
 	}

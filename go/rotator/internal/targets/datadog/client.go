@@ -7,7 +7,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"time"
+
+	"github.com/akeylesslabs/custom-producer/go/rotator/internal/netguard"
 )
 
 type Client struct {
@@ -22,11 +25,18 @@ type KeyResponse struct {
 	Key string `json:"key"`
 }
 
-func NewClient(site, apiKey, appKey string) *Client {
+// sitePattern matches Datadog's own domains, including regional subdomains such
+// as us5.datadoghq.com. The API and application keys are sent to this host.
+var sitePattern = regexp.MustCompile(`^(?i:([a-z0-9-]+\.)*(datadoghq\.com|datadoghq\.eu|ddog-gov\.com))$`)
+
+func NewClient(site, apiKey, appKey string) (*Client, error) {
 	if site == "" {
 		site = "datadoghq.com"
 	}
-	return &Client{site: site, apiKey: apiKey, appKey: appKey, httpClient: &http.Client{Timeout: 30 * time.Second}}
+	if !sitePattern.MatchString(site) {
+		return nil, fmt.Errorf("invalid Datadog site %q: must be a datadoghq.com, datadoghq.eu or ddog-gov.com domain", site)
+	}
+	return &Client{site: site, apiKey: apiKey, appKey: appKey, httpClient: &http.Client{Timeout: 30 * time.Second}}, nil
 }
 
 func (c *Client) base() string { return fmt.Sprintf("https://api.%s", c.site) }
@@ -78,7 +88,11 @@ func (c *Client) CreateAPIKey(ctx context.Context, name string) (*KeyResponse, e
 }
 
 func (c *Client) DeleteAPIKey(ctx context.Context, keyID string) error {
-	body, status, err := c.do(ctx, http.MethodDelete, "/api/v2/api_keys/"+keyID, nil)
+	id, err := netguard.PathSegment(keyID)
+	if err != nil {
+		return err
+	}
+	body, status, err := c.do(ctx, http.MethodDelete, "/api/v2/api_keys/"+id, nil)
 	if err != nil {
 		return err
 	}
@@ -113,7 +127,11 @@ func (c *Client) CreateAppKey(ctx context.Context, name string) (*KeyResponse, e
 }
 
 func (c *Client) DeleteAppKey(ctx context.Context, keyID string) error {
-	body, status, err := c.do(ctx, http.MethodDelete, "/api/v2/application_keys/"+keyID, nil)
+	id, err := netguard.PathSegment(keyID)
+	if err != nil {
+		return err
+	}
+	body, status, err := c.do(ctx, http.MethodDelete, "/api/v2/application_keys/"+id, nil)
 	if err != nil {
 		return err
 	}

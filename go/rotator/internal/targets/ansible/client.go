@@ -5,12 +5,14 @@ package ansible
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"time"
+
+	"github.com/akeylesslabs/custom-producer/go/rotator/internal/netguard"
 )
 
 // Client communicates with the Ansible AAP/AWX API.
@@ -20,14 +22,15 @@ type Client struct {
 }
 
 // NewClient creates a new Ansible API client.
-func NewClient(baseURL string, skipTLSVerify bool) *Client {
-	return &Client{
-		baseURL: baseURL,
-		httpClient: &http.Client{
-			Timeout:   30 * time.Second,
-			Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: skipTLSVerify}},
-		},
+func NewClient(baseURL string, skipTLSVerify bool) (*Client, error) {
+	validURL, err := netguard.BaseURL(baseURL)
+	if err != nil {
+		return nil, err
 	}
+	return &Client{
+		baseURL:    validURL,
+		httpClient: netguard.NewDirectHTTPClient(30*time.Second, skipTLSVerify),
+	}, nil
 }
 
 func (c *Client) do(ctx context.Context, method, path string, username, password string, body interface{}) ([]byte, int, error) {
@@ -75,7 +78,7 @@ func (c *Client) UpdateUserPassword(ctx context.Context, adminUser, adminPass st
 
 // LookupUserByUsername finds a user by username and returns their ID.
 func (c *Client) LookupUserByUsername(ctx context.Context, adminUser, adminPass, username string) (int, error) {
-	path := fmt.Sprintf("/api/v2/users/?username=%s", username)
+	path := fmt.Sprintf("/api/v2/users/?username=%s", url.QueryEscape(username))
 	respBody, status, err := c.do(ctx, http.MethodGet, path, adminUser, adminPass, nil)
 	if err != nil {
 		return 0, err

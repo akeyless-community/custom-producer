@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	"github.com/akeylesslabs/custom-producer/go/rotator/internal/netguard"
 )
 
 type Client struct {
@@ -24,13 +26,17 @@ type TokenResponse struct {
 	User  string `json:"user"`
 }
 
-func NewClient(baseURL, adminUsername, adminPassword string) *Client {
+func NewClient(baseURL, adminUsername, adminPassword string) (*Client, error) {
+	validURL, err := netguard.BaseURL(baseURL)
+	if err != nil {
+		return nil, err
+	}
 	return &Client{
-		baseURL:       baseURL,
+		baseURL:       validURL,
 		adminUsername: adminUsername,
 		adminPassword: adminPassword,
-		httpClient:    &http.Client{Timeout: 30 * time.Second},
-	}
+		httpClient:    netguard.NewHTTPClient(30 * time.Second),
+	}, nil
 }
 
 func (c *Client) do(ctx context.Context, method, url string, body []byte) (int, []byte, error) {
@@ -64,7 +70,11 @@ func (c *Client) CreateServiceAccount(ctx context.Context, org, email, firstName
 		"first_name":   firstName,
 		"last_name":    lastName,
 	})
-	url := fmt.Sprintf("%s/api/%s/service_accounts", c.baseURL, org)
+	orgSeg, err := netguard.PathSegment(org)
+	if err != nil {
+		return err
+	}
+	url := fmt.Sprintf("%s/api/%s/service_accounts", c.baseURL, orgSeg)
 	code, respBody, err := c.do(ctx, http.MethodPost, url, body)
 	if err != nil {
 		return err
@@ -77,7 +87,15 @@ func (c *Client) CreateServiceAccount(ctx context.Context, org, email, firstName
 
 // GetToken returns the current token for a service account.
 func (c *Client) GetToken(ctx context.Context, org, email string) (string, error) {
-	url := fmt.Sprintf("%s/api/%s/service_accounts/%s", c.baseURL, org, email)
+	orgSeg, err := netguard.PathSegment(org)
+	if err != nil {
+		return "", err
+	}
+	emailSeg, err := netguard.PathSegment(email)
+	if err != nil {
+		return "", err
+	}
+	url := fmt.Sprintf("%s/api/%s/service_accounts/%s", c.baseURL, orgSeg, emailSeg)
 	code, respBody, err := c.do(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return "", err
@@ -98,7 +116,15 @@ func (c *Client) GetToken(ctx context.Context, org, email string) (string, error
 // DeleteServiceAccount removes a service account, invalidating its token. A
 // missing account is treated as already deleted (idempotent).
 func (c *Client) DeleteServiceAccount(ctx context.Context, org, email string) error {
-	url := fmt.Sprintf("%s/api/%s/service_accounts/%s", c.baseURL, org, email)
+	orgSeg, err := netguard.PathSegment(org)
+	if err != nil {
+		return err
+	}
+	emailSeg, err := netguard.PathSegment(email)
+	if err != nil {
+		return err
+	}
+	url := fmt.Sprintf("%s/api/%s/service_accounts/%s", c.baseURL, orgSeg, emailSeg)
 	code, respBody, err := c.do(ctx, http.MethodDelete, url, nil)
 	if err != nil {
 		return err
@@ -117,7 +143,15 @@ func (c *Client) RotateToken(ctx context.Context, org, email, firstName, lastNam
 		"first_name": firstName,
 		"last_name":  lastName,
 	})
-	url := fmt.Sprintf("%s/api/%s/service_accounts/%s?rotateToken=true", c.baseURL, org, email)
+	orgSeg, err := netguard.PathSegment(org)
+	if err != nil {
+		return nil, err
+	}
+	emailSeg, err := netguard.PathSegment(email)
+	if err != nil {
+		return nil, err
+	}
+	url := fmt.Sprintf("%s/api/%s/service_accounts/%s?rotateToken=true", c.baseURL, orgSeg, emailSeg)
 	code, respBody, err := c.do(ctx, http.MethodPut, url, body)
 	if err != nil {
 		return nil, err
@@ -145,7 +179,11 @@ func (c *Client) CreateUser(ctx context.Context, org, email, password, firstName
 		"last_name":  lastName,
 		"role":       role,
 	})
-	url := fmt.Sprintf("%s/api/%s/users", c.baseURL, org)
+	orgSeg, err := netguard.PathSegment(org)
+	if err != nil {
+		return err
+	}
+	url := fmt.Sprintf("%s/api/%s/users", c.baseURL, orgSeg)
 	code, respBody, err := c.do(ctx, http.MethodPost, url, body)
 	if err != nil {
 		return err
@@ -165,7 +203,15 @@ func (c *Client) SetUserPassword(ctx context.Context, org, email, newPassword, f
 		"last_name":    lastName,
 		"role":         role,
 	})
-	url := fmt.Sprintf("%s/api/%s/users/%s", c.baseURL, org, email)
+	orgSeg, err := netguard.PathSegment(org)
+	if err != nil {
+		return err
+	}
+	emailSeg, err := netguard.PathSegment(email)
+	if err != nil {
+		return err
+	}
+	url := fmt.Sprintf("%s/api/%s/users/%s", c.baseURL, orgSeg, emailSeg)
 	code, respBody, err := c.do(ctx, http.MethodPut, url, body)
 	if err != nil {
 		return err
@@ -179,7 +225,15 @@ func (c *Client) SetUserPassword(ctx context.Context, org, email, newPassword, f
 // DeleteUser removes a user. A missing user is treated as already deleted
 // (idempotent).
 func (c *Client) DeleteUser(ctx context.Context, org, email string) error {
-	url := fmt.Sprintf("%s/api/%s/users/%s", c.baseURL, org, email)
+	orgSeg, err := netguard.PathSegment(org)
+	if err != nil {
+		return err
+	}
+	emailSeg, err := netguard.PathSegment(email)
+	if err != nil {
+		return err
+	}
+	url := fmt.Sprintf("%s/api/%s/users/%s", c.baseURL, orgSeg, emailSeg)
 	code, respBody, err := c.do(ctx, http.MethodDelete, url, nil)
 	if err != nil {
 		return err

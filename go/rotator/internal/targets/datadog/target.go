@@ -32,13 +32,15 @@ func (t *Target) Rotate(ctx context.Context, req *types.RotateRequest) (*types.R
 	if err := json.Unmarshal([]byte(req.Payload), &p); err != nil {
 		return nil, fmt.Errorf("parse payload: %w", err)
 	}
-	client := NewClient(p.Site, p.AdminAPI, p.AdminApp)
+	client, err := NewClient(p.Site, p.AdminAPI, p.AdminApp)
+	if err != nil {
+		return nil, err
+	}
 	keyType := p.KeyType
 	if keyType == "" {
 		keyType = "api"
 	}
 	var newKey *KeyResponse
-	var err error
 	switch keyType {
 	case "api":
 		newKey, err = client.CreateAPIKey(ctx, p.KeyName)
