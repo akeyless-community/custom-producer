@@ -13,6 +13,9 @@ import (
 
 const passwordCharset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*"
 
+// maxPasswordLength bounds the payload-supplied password_length.
+const maxPasswordLength = 1024
+
 // Target rotates Aerospike DB user passwords (type: "aerospike_password").
 type Target struct{}
 
@@ -41,6 +44,9 @@ func (t *Target) Rotate(ctx context.Context, req *types.RotateRequest) (*types.R
 	length := p.PasswordLength
 	if length <= 0 {
 		length = 24
+	}
+	if length > maxPasswordLength {
+		return nil, fmt.Errorf("password_length %d exceeds the maximum of %d", length, maxPasswordLength)
 	}
 	newPassword, err := generatePassword(length)
 	if err != nil {
