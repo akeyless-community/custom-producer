@@ -38,6 +38,9 @@ func New(reg *registry.Registry, cfg Config) http.Handler {
 
 	r.Route("/sync", func(r chi.Router) {
 		if !cfg.SkipAuth {
+			if cfg.AccessID == "" {
+				log.Error().Msg("AKEYLESS_ACCESS_ID is not set — all /sync requests will be refused")
+			}
 			r.Use(akeylessAuth(cfg.AccessID, cfg.ItemName))
 		} else {
 			log.Warn().Msg("SKIP_AUTH=true — authentication disabled")
@@ -58,11 +61,6 @@ func akeylessAuth(accessID, itemName string) func(http.Handler) http.Handler {
 			creds := r.Header.Get(credsHeader)
 			if creds == "" {
 				jsonError(w, "missing AkeylessCreds header", http.StatusUnauthorized)
-				return
-			}
-			if accessID == "" {
-				log.Warn().Msg("AKEYLESS_ACCESS_ID not set, skipping validation")
-				next.ServeHTTP(w, r)
 				return
 			}
 			opts := []auth.Option{}

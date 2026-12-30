@@ -43,7 +43,8 @@ running in the same API Gateway use this Auth Method to communicate with
 Akeyless. In order to prove that the requests received by this producer were
 issued by an authorized producer, its access ID must be specified at deployment
 time. Access credentials issued by another access ID must not be accepted by
-this producer to prevent abuse.
+this producer to prevent abuse. This variable is required: if it is not set,
+every request is refused, including the dry run.
 
 #### `AKEYLESS_ITEM_NAME`
 
